@@ -36,6 +36,7 @@ import (
 	"github.com/yetone/magpie/internal/lastgood"
 	"github.com/yetone/magpie/internal/memory"
 	"github.com/yetone/magpie/internal/sessions"
+	"github.com/yetone/magpie/internal/steady"
 	"github.com/yetone/magpie/internal/usage"
 )
 
@@ -204,11 +205,9 @@ func save(s State) error {
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		return err
 	}
-	tmp := p + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp, p); err != nil {
+	// through steady, so a reader holding the file open on Windows doesn't
+	// turn the save into "Access is denied" (#9782)
+	if err := steady.WriteFile(p, b, 0o600); err != nil {
 		return err
 	}
 	return lastgood.Keep(p, lastgood.Into[State], 0o600)

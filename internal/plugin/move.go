@@ -60,11 +60,12 @@ var renewHost = sync.OnceValue(func() string {
 	return strings.TrimSpace(h + " " + ns)
 })
 
-// pidAlive says whether pid runs here. On Windows it isn't asked: a lock
-// is judged by its age alone there, which only waits longer.
+// pidAlive says whether pid runs here. Windows is asked too: OpenProcess
+// with PROCESS_QUERY_LIMITED_INFORMATION and the exit code, since a lock
+// whose holder exited must be taken at once, not after renewLockStale.
 func pidAlive(pid int) bool {
 	if runtime.GOOS == "windows" {
-		return true
+		return pidAliveWindows(pid)
 	}
 	p, err := os.FindProcess(pid)
 	if err != nil {

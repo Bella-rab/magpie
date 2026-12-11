@@ -765,3 +765,45 @@ func TestSecondConversationPutsItInUse(t *testing.T) {
 		t.Fatal("the instructions don't keep the user's hedging")
 	}
 }
+
+// A change saved while another handle has distill.json open must still land.
+// Windows refuses a rename over a file another handle holds open ("Access is
+// denied"), where macOS and Linux allow it, so the save beside a read failed
+// and the change was lost (#9782). The rename waits the reader out.
+func TestSaveLandsWhileDistillJSONIsRead(t *testing.T) {
+	newSandbox(t)
+	if _, err := change(func(s *State) { s.On = true }); err != nil {
+		t.Fatal(err)
+	}
+	held, err := os.Open(Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer held.Close()
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := change(func(s *State) { s.Days = 3 })
+		done <- err
+	}()
+	// let the save reach the rename while the handle is still open
+	time.Sleep(50 * time.Millisecond)
+	if err := held.Close(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("a change saved beside a read failed: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("a change saved beside a read never finished")
+	}
+	s, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Days != 3 {
+		t.Fatalf("the change was lost: Days %v", s.Days)
+	}
+}

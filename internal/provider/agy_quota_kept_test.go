@@ -34,6 +34,18 @@ func TestAgyReasonsPass(t *testing.T) {
 			t.Errorf("%q doesn't pass", s)
 		}
 	}
+	// a refused or reset connection is the network's, whatever the system
+	// calls it: Windows words it "connectex: … actively refused it" and
+	// WSAECONNRESET (#5341)
+	for _, s := range []string{
+		`Get "https://example.invalid/x": dial tcp 127.0.0.1:1: connect: connection refused`,
+		`Get "https://example.invalid/x": dial tcp 127.0.0.1:1: connectex: No connection could be made because the target machine actively refused it.`,
+		`read tcp 127.0.0.1:63000->127.0.0.1:1: wsarecv: An existing connection was forcibly closed by the remote host. (WSAECONNRESET)`,
+	} {
+		if !passing.MatchString(s) {
+			t.Errorf("%q doesn't pass", s)
+		}
+	}
 	for _, s := range []string{
 		"agy's sign-in no longer works. Sign in again from this account's Sign in in magpie, or run `agy` in a terminal; magpie doesn't run agy for usage until then.",
 		"agy CLI not found. Sign in to this account again in magpie to have it installed, or install Antigravity CLI yourself.",

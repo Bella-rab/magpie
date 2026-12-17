@@ -4,6 +4,7 @@ import (
 	"context"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"testing"
 	"time"
@@ -14,6 +15,12 @@ import (
 // switch, connected to magpie or not, and none once it has started since,
 // or with no switch on record. The Restart quits it and opens it again.
 func TestAntigravityRestartAfterAgySwitch(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		// findRestartable matches the bundle's executable by filepath.Join,
+		// which is "\" here, against a Mac's "/" command line; the Mac path
+		// never runs on Windows (restartOnMac is darwin's alone)
+		t.Skip("a Mac bundle's paths")
+	}
 	home := restartSandbox(t)
 	apps := filepath.Join(home, "Applications")
 	bundle := macApp(t, apps, "Antigravity.app", "com.google.antigravity", "Electron")
